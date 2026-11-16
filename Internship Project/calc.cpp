@@ -3,6 +3,49 @@
 #include <stdexcept>
 #include <iostream>
 
+// Kas kiekviena zingsni tikrinti (3x)
+void sanityErrorCheck(const double n_value, const double p_value) {
+    if (n_value < 0.0) {
+        std::string error_msg = "Numerical instability: Electron concentration went negative at cell";
+        throw std::runtime_error(error_msg);
+    }
+    if (p_value < 0.0) {
+        std::string error_msg = "Numerical instability: Hole concentration went negative at cell";
+        throw std::runtime_error(error_msg);
+    }
+}
+
+
+void generateChargeCarriers(std::vector<double>& n, std::vector<double>& p,
+    const double d, const double S, const double U, const double L, const double C, 
+    const double alpha, const double e_charge, const double dx, const int Nx) {
+
+    double N0 = (L * C * U * alpha) / ((1.0 - std::exp(-alpha * d)) * e_charge * S);
+
+    for (int i = 0; i < Nx; ++i) {
+        n[i] = N0 * std::exp(-alpha * (i * dx));
+        p[i] = n[i];
+    }
+}
+
+void calculatePuasonChange(std::vector<double>& E, double& E_integral, const std::vector<double>& n, const std::vector<double>& p,
+    double const U, double const d, double const e_charge, double const eps, double const eps_0, double const dx, int const Nx) {
+
+
+    E_integral = E[0];
+    for (int i = 1; i <= Nx; ++i)
+    {
+        E[i] = E[i - 1] + e_charge * (n[i] - p[i]) / eps / eps_0 * dx;
+        E_integral += E[i];
+    }
+    E_integral *= dx;
+    double corr = (U - E_integral) / d;
+    for (int i = 0; i <= Nx; ++i)
+    {
+        E[i] += corr;
+    }
+}
+
 
 void drift(const std::vector<double>& n, const std::vector<double>& p, std::vector<double>& n_current, std::vector<double>& p_current,
     int Nx, double mu_n, double mu_p, double dt, double dx, std::vector<double>& E_change,
@@ -145,14 +188,8 @@ void diffusion(const std::vector<double>& n, const std::vector<double>& p, std::
         double flowOppC_p = alpha_p * (p[i] - p[i - 1]);
         p_current[i] = p_current[i] - flowC_p - flowOppC_p;
 
-        if (n_current[i] < 0.0) {
-            std::string error_msg = "Numerical instability: Electron concentration went negative at cell";
-            throw std::runtime_error(error_msg);
-        }
-        if (p_current[i] < 0.0) {
-            std::string error_msg = "Numerical instability: Hole concentration went negative at cell";
-            throw std::runtime_error(error_msg);
-        }
+
+        sanityErrorCheck(n_current[i], p_current[i]);
     }
 }
 

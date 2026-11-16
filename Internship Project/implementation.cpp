@@ -33,6 +33,7 @@ std::vector<double> E(Nx + 1, U / d);
 std::vector<double> E_change(Nx, 0);
 std::vector<double> E_prev = E;
 
+double E_integral = 0;
 
 const double k_B = 1.380649e-23;                            // Bolcman constant
 const double e_charge = 1.602176634e-19;                    // Electric charge constant
@@ -53,13 +54,8 @@ const double C = (eps_0 * eps * S) / d;
 void mainProgram() {
     system("start cmd /k \"C:\\Users\\Sauls\\AppData\\Local\\Programs\\Python\\Python312\\python.exe plotData.py\"");
 
-
-    double N0 = (L * C * U * alpha) / ((1.0 - std::exp(-alpha * d)) * e_charge * S);
-
-    for (int i = 0; i < Nx; ++i) {
-        n[i] = N0 * std::exp(-alpha * ( i * dx));
-        p[i] = n[i];
-    }
+    // Generates concentrations of electors and holes
+    generateChargeCarriers(n, p, d, S, U, L, C, alpha, e_charge, dx, Nx);
 
 
     std::ofstream outfile(base_path + "\\tof_rezultatai.csv");
@@ -71,63 +67,44 @@ void mainProgram() {
     double last_I_total = 0;
     int same_I_count = 0;
 
-
+    // Starts simulation loop
     for (int t_step = 0; t_step < steps; ++t_step) {
 
-        std::vector<double> n_current = n;
-        std::vector<double> p_current = p;
-
-
-
-        // Calculate drift
-        std::vector<double> n_deltaDrift(Nx, 0.0);
-        std::vector<double> p_deltaDrift(Nx, 0.0);
-
-
+        // Calculates average electrical field on the borders of concentration
         for (int i = 0; i < Nx; i++) {
             E_change[i] = 0.5 * (E[i] + E[i + 1]);
         }
-        
+
+        // Defines concentrations for change during the simulation
+        std::vector<double> n_current = n;
+        std::vector<double> p_current = p;
+
+        // Used for calculating drift current
+        std::vector<double> n_deltaDrift(Nx, 0.0);
+        std::vector<double> p_deltaDrift(Nx, 0.0);
+
+        // Calculates drift
         drift(n, p, n_current, p_current, Nx, mu_n, mu_p, dt, dx, E_change, n_deltaDrift, p_deltaDrift);
 
-        // Calculate diffusion
+        // Calculates diffusion
         diffusion(n, p, n_current, p_current, D_n, D_p, dx, dt, T, mu_n, mu_p, k_B, e_charge, Nx);
 
-        // Calculate recombination
+        // Calculates recombination
         recombination(n, p, n_current, p_current, gamma, dt, Nx);
 
 
 
-        // Updating values
+        // Updates values and checks for possible errors
         for (int i = 0; i < Nx; ++i) {
             n[i] = n_current[i];
             p[i] = p_current[i];
 
-
-            if (n[i] < 0.0) {
-                std::string error_msg = "Numerical instability: Electron concentration went negative at cell";
-                throw std::runtime_error(error_msg);
-            }
-            if (p[i] < 0.0) {
-                std::string error_msg = "Numerical instability: Hole concentration went negative at cell";
-                throw std::runtime_error(error_msg);
-            }
+            sanityErrorCheck(n[i], p[i]);
         }
 
 
         // Puason equation: dE/dx = e(n-p)/(eps*eps_0)
-        double integral_E = E[0];
-        for (int i = 1; i <= Nx; ++i)
-        {
-            E[i] = E[i - 1] + e_charge * (n[i] - p[i]) / eps / eps_0 * dx;
-            integral_E += E[i];
-        }
-        integral_E *= dx;
-        double corr = (U - integral_E) / d;
-        for (int i = 0; i <= Nx; ++i)
-        {
-            E[i] += corr;
-        }
+        calculatePuasonChange(E, E_integral, n, p, U, d, e_charge, eps, eps_0, dx, Nx);
 
 
         if (t_step % 100 == 0) {
@@ -162,13 +139,13 @@ void mainProgram() {
                 break;
             }
 
-            // Writing TIME-&&-CURRENT data to text file
+            // Writing current relation to time data to text file (appends data to the end of file)
             std::ofstream appendfile("C:\\Users\\Sauls\\source\\repos\\Internship Project\\Internship Project\\tof_rezultatai.csv", std::ios::app);
-            appendfile << t_step * dt << "," << I_total << "," << integral_E  << "\n";
+            appendfile << t_step * dt << "," << I_total << "," << E_integral  << "\n";
             appendfile.close();
             outfile.flush();
 
-            // Writing n&&p concentration to Coordinate data to text file
+            // Writing n-p concentration relation to x data to text file (rewrites file from anew)
             std::ostringstream oss;
             oss << "x_m,E_Vm,n_m3,p_m3\n";
             for (int i = 0; i < Nx; ++i) {
@@ -181,6 +158,7 @@ void mainProgram() {
             outfileProfile.flush();
 
 
+            // Used to break the loop
             if (std::abs(I_total - last_I_total) < 1e-15) {
                 same_I_count++;
             }
