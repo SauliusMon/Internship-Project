@@ -44,7 +44,7 @@ const double dx = d / Nx;                                   // Space step (dx)
 const double U = 2.0;                                       // Voltage
 const double alpha = 1e6;                                   // Optical absorption coefficient
 const double L = 0.10;                                      // Photogenerated charge fraction
-const double beta = 0.0;                                    // Recombination coefficient
+double beta = 0.0;                                    // Recombination coefficient
 const bool timeDependentMobility = false;
 
 
@@ -112,11 +112,8 @@ std::vector<double> p_deltaDrift(Nx, 0.0);
 // GUI values
 std::vector<double> time_history = { 0.0 };
 std::vector<double> current_history = { 0.0 };
-std::vector<double> x_grid(Nx);
 bool is_running = true;
 bool is_finished = false;
-int steps_per_frame = 200;
-
 
 
 bool static updateGUI(int t_step) {
@@ -202,190 +199,210 @@ bool static updateGUI(int t_step) {
 }
 
 
+void resetSimulation() {
+
+    // Reset time values
+    current_time = 0.0;
+    dt = 1e-7;
+
+    // Reset stopping conditions
+    last_I_total = 0.0;
+    same_I_count = 0;
+
+    // Reset charge and electric field integral
+    Q_generated = 0.0;
+    E_integral = 0.0;
+
+    // Reset mobility and diffusion values
+    mu_n_current = mu_n;
+    mu_p_current = mu_p;
+
+    D_n_current = D_n;
+    D_p_current = D_p;
+
+    gamma_current = beta * gamma;
+
+    // Reset carrier concentrations
+    n.assign(Nx, 0.0);
+    p.assign(Nx, 0.0);
+
+    n_current.assign(Nx, 0.0);
+    p_current.assign(Nx, 0.0);
+
+    n_deltaDrift.assign(Nx, 0.0);
+    p_deltaDrift.assign(Nx, 0.0);
+
+    // Reset electric field
+    E.assign(Nx + 1, U / d);
+    E_change.assign(Nx, 0.0);
+    E_prev = E;
+
+    // Reset current kinetics
+    time_history = { 0.0 };
+    current_history = { 0.0 };
+
+    is_finished = false;
+}
+
+
 void mainProgram() {
 
-    // Generates concentrations of electors and holes
-    generateChargeCarriers(n, p, d, S, U, L, C, alpha, e_charge, dx, Nx);
-   
-    // Calculations initial Charge and Current values
-    double I_initial = 0.0;
-    calculateInitialValues(n, p, e_charge, S, dx, U, d, mu_n, mu_p, Nx, Q_generated, I_initial);
+    // Clear previous recombination results
+    {
+        std::ofstream clearFile(
+            "recombination.txt", std::ios::trunc);
 
-    current_history[0] = I_initial;
-    double Q_drift_check = 0.0;
-    double Q_diff_check = 0.0;
-
-
-
-    // Starts simulation loop
-    for (int t_step = 0; t_step < steps;) {
-
-        // Calculates average electrical field on the borders of concentration
-        for (int i = 0; i < Nx; i++) {
-            E_change[i] = 0.5 * (E[i] + E[i + 1]);
+        if (!clearFile.is_open()) {
+            std::cerr << "Error opening recombination.txt\n";
+            return;
         }
+    }
 
-        // Defines concentrations for change during the simulation
-        n_current = n;
-        p_current = p;
+    // Runs 21 recombination simulations
+    for (int test = 0; test <= 20; ++test) {
 
-        if (timeDependentMobility) {
-            mu_n_current = calcMobility(
-                current_time, mu_n, mu_n_inf, tau_n_r);
+        beta = test / 10.0;
 
-            mu_p_current = calcMobility(
-                current_time, mu_p, mu_p_inf, tau_p_r);
-        }
-        else {
-            mu_n_current = mu_n;
-            mu_p_current = mu_p;
-        }
-        D_n_current = (k_B * T * mu_n_current) / e_charge;
-        D_p_current = (k_B * T * mu_p_current) / e_charge;
-        gamma_current = beta * (e_charge * (mu_n_current + mu_p_current)) / (eps * eps_0);
+        resetSimulation();
+
+        std::cout << "\n========================\n";
+        std::cout << "TEST " << test + 1 << " / 21\n";
+        std::cout << "Beta = " << beta << "\n";
+        std::cout << "========================\n";
 
 
-        // Calculates drift
-        if (drift(n, p, n_current, p_current, Nx, mu_n_current, mu_p_current, dt, dx, E_change, n_deltaDrift, p_deltaDrift)) { continue; };
+        // Generates concentrations of electors and holes
+        generateChargeCarriers(n, p, d, S, U, L, C, alpha, e_charge, dx, Nx);
 
-        // Calculates diffusion
-        if (diffusion(n, p, n_current, p_current, D_n_current, D_p_current, dx, dt, T, mu_n_current, mu_p_current, k_B, e_charge, Nx)) { continue; };
+        // Calculations initial Charge and Current values
+        double I_initial = 0.0;
+        calculateInitialValues(n, p, e_charge, S, dx, U, d, mu_n, mu_p, Nx, Q_generated, I_initial);
 
-        // Calculates recombination
-        if (recombination(n, p, n_current, p_current, gamma_current, dt, Nx)) { continue; };
-
-
-        // Calculates drift current
-        double I_drift = 0.0;
-
-        for (int i = 0; i < Nx; ++i) {
-            I_drift += e_charge * E_change[i] *
-                (n[i] * mu_n_current + p[i] * mu_p_current)
-                * S / Nx;
-        }
-
-        // Calculates diffusion current
-        double I_diff = e_charge * S / d *
-            (D_p_current * (p[Nx - 1] - p[0]) -
-                D_n_current * (n[Nx - 1] - n[0]));
-
-        // Total current
-        double I_total = I_drift + I_diff;
-
-        // Control charge calculation
-        Q_drift_check += I_drift * dt;
-        Q_diff_check += I_diff * dt;
+        current_history[0] = I_initial;
 
 
+        // Starts simulation loop
+        for (int t_step = 0; t_step < steps;) {
 
-        // Updates values
-        current_time += dt;
-
-        for (int i = 0; i < Nx; ++i) {
-            n[i] = n_current[i];
-            p[i] = p_current[i];
-        }
-
-        // Puason equation: dE/dx = e(n-p)/(eps*eps_0)
-        calculatePuasonChange(E, E_integral, n, p, U, d, e_charge, eps, eps_0, dx, Nx);
-
-        double I_sl = 0.0;
-
-        if (t_step % 100 == 0) {
-            // Calculating total current
-            double I_total = 0.0;
-            for (int i = 0; i < Nx; ++i) {
-                
-                // Drift current density: j_dr = e * E * (n*mu_n + p*mu_p)
-                double sign_E = (E_change[i] >= 0.0) ? 1.0 : -1.0;
-                double j_dr = sign_E * e_charge * ((n_deltaDrift[i]) + (p_deltaDrift[i])) * dx / dt;
-
-
-                // Diffusion current density: j_diff = e * (D_n * dn/dx - D_p * dp/dx):
-                int i_next = (i + 1 < Nx) ? i + 1 : i;
-                int i_prev = (i - 1 >= 0) ? i - 1 : i;
-                double denominator = (i_next != i_prev) ? (2.0 * dx) : dx;
-
-                double dn_dx = (n[i_next] - n[i_prev]) / denominator;
-                double dp_dx = (p[i_next] - p[i_prev]) / denominator;
-
-                double j_diff = e_charge * (D_n_current * dn_dx - D_p_current * dp_dx);
-                
-                // Displacement current density: j_sl = eps*eps_0 * dE/dt - integral 0
-                double j_sl = eps * eps_0 * (E[i] - E_prev[i]) / dt;
-
-                // Full current
-                I_sl += j_sl * S / Nx;
-                I_total += (j_dr + j_diff) * S / Nx;
+            // Calculates average electrical field on the borders of concentration
+            for (int i = 0; i < Nx; i++) {
+                E_change[i] = 0.5 * (E[i] + E[i + 1]);
             }
 
-            if (t_step % 10000 == 0) {
-                std::cout << "\nDisplacement current: "
-                    << I_sl << " A\n";
-            }
+            // Defines concentrations for change during the simulation
+            n_current = n;
+            p_current = p;
 
+            if (timeDependentMobility) {
+                mu_n_current = calcMobility(
+                    current_time, mu_n, mu_n_inf, tau_n_r);
 
-            // Shows GUI
-            time_history.push_back(current_time);
-            current_history.push_back(I_total);
-            updateGUI(t_step);
-
-
-            // Used to break the loop
-            if (std::abs(I_total - last_I_total) < 1e-12) {
-                same_I_count++;
+                mu_p_current = calcMobility(
+                    current_time, mu_p, mu_p_inf, tau_p_r);
             }
             else {
-                same_I_count = 1;
-                last_I_total = I_total;
+                mu_n_current = mu_n;
+                mu_p_current = mu_p;
             }
-            if (same_I_count >= 10) {
-                break;
+            D_n_current = (k_B * T * mu_n_current) / e_charge;
+            D_p_current = (k_B * T * mu_p_current) / e_charge;
+            gamma_current = beta * (e_charge * (mu_n_current + mu_p_current)) / (eps * eps_0);
+
+
+            // Calculates drift
+            if (drift(n, p, n_current, p_current, Nx, mu_n_current, mu_p_current, dt, dx, E_change, n_deltaDrift, p_deltaDrift)) { continue; };
+
+            // Calculates diffusion
+            if (diffusion(n, p, n_current, p_current, D_n_current, D_p_current, dx, dt, T, mu_n_current, mu_p_current, k_B, e_charge, Nx)) { continue; };
+
+            // Calculates recombination
+            if (recombination(n, p, n_current, p_current, gamma_current, dt, Nx)) { continue; };
+
+
+            // Updates values
+            current_time += dt;
+
+            for (int i = 0; i < Nx; ++i) {
+                n[i] = n_current[i];
+                p[i] = p_current[i];
             }
+
+            // Puason equation: dE/dx = e(n-p)/(eps*eps_0)
+            calculatePuasonChange(E, E_integral, n, p, U, d, e_charge, eps, eps_0, dx, Nx);
+
+
+            if (t_step % 100 == 0) {
+                // Calculating total current
+                double I_total = 0.0;
+                for (int i = 0; i < Nx; ++i) {
+
+                    // Drift current density: j_dr = e * E * (n*mu_n + p*mu_p)
+                    double sign_E = (E_change[i] >= 0.0) ? 1.0 : -1.0;
+                    double j_dr = sign_E * e_charge * ((n_deltaDrift[i]) + (p_deltaDrift[i])) * dx / dt;
+
+
+                    // Diffusion current density: j_diff = e * (D_p * dp/dx - D_n * dn/dx):
+                    int i_next = (i + 1 < Nx) ? i + 1 : i;
+                    int i_prev = (i - 1 >= 0) ? i - 1 : i;
+                    // If distance is 2 - it multiplies it by 2dx. Otherwise (on sides - once)
+                    double denominator = (i_next - i_prev) * dx;
+
+                    double dn_dx = (n[i_next] - n[i_prev]) / denominator;
+                    double dp_dx = (p[i_next] - p[i_prev]) / denominator;
+
+                    double j_diff = e_charge * (D_p_current * dp_dx - D_n_current * dn_dx);
+
+                    // Displacement current density: j_sl = eps*eps_0 * dE/dt - integral 0
+                    double j_sl = eps * eps_0 * ((E[i] + E[i + 1]) / 2.0 - (E_prev[i] + E_prev[i + 1]) / 2.0) / dt;
+
+                    // Full current
+                    I_total += (j_sl + j_dr + j_diff) * S / Nx;
+                }
+
+
+                // Shows GUI
+                time_history.push_back(current_time);
+                current_history.push_back(I_total);
+                updateGUI(t_step);
+
+
+                // Used to break the loop
+                if (std::abs(I_total - last_I_total) < 1e-12) {
+                    same_I_count++;
+                }
+                else {
+                    same_I_count = 1;
+                    last_I_total = I_total;
+                }
+                if (same_I_count >= 10) {
+                    break;
+                }
+            }
+
+            E_prev = E;
+            dt *= 1.1;
+            ++t_step;
         }
 
-        E_prev = E;
-        dt *= 1.1;
-        ++t_step;
-    }
 
-    std::cout << "Calculations done";
+        saveRecombinationResults(time_history, current_history, beta, Q_generated);
 
+        // Writes data to external text file
+        std::ofstream outFile("current_vs_time" + std::to_string(U) + ".txt");
+        if (outFile.is_open()) {
+            outFile << "Time(s)\tCurrent(A)\n";
+            outFile << std::scientific << std::setprecision(10);
 
-    std::cout << "\nDrift charge: "
-        << Q_drift_check << " C\n";
-
-    std::cout << "Diffusion charge: "
-        << Q_diff_check << " C\n";
-
-    std::cout << "Total check charge: "
-        << Q_drift_check + Q_diff_check << " C\n";
-
-    std::cout << "Normalized check charge: "
-        << (Q_drift_check + Q_diff_check)
-        / Q_generated << "\n";
-
-
-
-
-    saveRecombinationResults(time_history, current_history, beta, Q_generated);
-
-    // Writes data to external text file
-    std::ofstream outFile("current_vs_time" + std::to_string(U) + ".txt");
-    if (outFile.is_open()) {
-        outFile << "Time(s)\tCurrent(A)\n";
-        outFile << std::scientific << std::setprecision(10);
-
-        for (size_t i = 0; i < time_history.size(); ++i) {
-            outFile << time_history[i] << "\t" << current_history[i] << "\n";
+            for (size_t i = 0; i < time_history.size(); ++i) {
+                outFile << time_history[i] << "\t" << current_history[i] << "\n";
+            }
+            outFile.close();
+            std::cout << "Data saved to current_vs_time.txt\n";
         }
-        outFile.close();
-        std::cout << "Data saved to current_vs_time.txt\n";
+        else {
+            std::cerr << "Error: Could not open file for writing.\n";
+        }
     }
-    else {
-        std::cerr << "Error: Could not open file for writing.\n";
-    }
-
 
     is_finished = true;
     while (updateGUI(0)) {

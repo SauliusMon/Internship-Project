@@ -59,10 +59,6 @@ void saveRecombinationResults(
 
     double Q_normalized = Q / Q_generated;
 
-    std::cout << "\nBeta = " << beta << "\n";
-    std::cout << "Collected charge = " << Q << " C\n";
-    std::cout << "Generated charge = " << Q_generated << " C\n";
-    std::cout << "Q / Q_generated = " << Q_normalized << "\n";
 
     std::ofstream recombFile(
         "recombination.txt", std::ios::app);
@@ -87,12 +83,10 @@ void calculatePuasonChange(std::vector<double>& E, double& E_integral, const std
     // Poisson equation
     for (int i = 1; i <= Nx; ++i)
     {
-        E[i] = E[i - 1] +
-            e_charge * (n[i - 1] - p[i - 1])
-            / eps / eps_0 * dx;
+        E[i] = E[i - 1] + e_charge * (n[i - 1] - p[i - 1])/ eps / eps_0 * dx;
     }
 
-    // Electric field integral (trapezoidal rule)
+    // Electric field integral (trapezoidal rule) - because there is one additional E box
     E_integral = 0.0;
 
     for (int i = 0; i < Nx; ++i)
