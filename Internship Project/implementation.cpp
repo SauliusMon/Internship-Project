@@ -41,12 +41,12 @@ const double dx = d / Nx;                                   // Space step (dx)
 
 
 // TOF Simulation values for change
-const double U = 2.0;                                       // Voltage
-const double alpha = 1e6;                                   // Optical absorption coefficient
+const double U = 0.1;                                       // Voltage
+const double alpha = 1e7;                                   // Optical absorption coefficient
 const double L = 0.10;                                      // Photogenerated charge fraction
-double beta = 0.0;                                    // Recombination coefficient
+const double beta = 0.0;                                    // Recombination coefficient
 const bool timeDependentMobility = false;
-
+bool diffusionEnabled = true;
 
 
 // Electron / Hole mobility values:
@@ -247,29 +247,15 @@ void resetSimulation() {
 
 void mainProgram() {
 
-    // Clear previous recombination results
-    {
-        std::ofstream clearFile(
-            "recombination.txt", std::ios::trunc);
+    for (int test = 0; test < 2; ++test) {
 
-        if (!clearFile.is_open()) {
-            std::cerr << "Error opening recombination.txt\n";
-            return;
-        }
-    }
-
-    // Runs 21 recombination simulations
-    for (int test = 0; test <= 20; ++test) {
-
-        beta = test / 10.0;
+        diffusionEnabled = (test == 1);
 
         resetSimulation();
 
-        std::cout << "\n========================\n";
-        std::cout << "TEST " << test + 1 << " / 21\n";
-        std::cout << "Beta = " << beta << "\n";
-        std::cout << "========================\n";
-
+        std::cout << "\nDiffusion: "
+            << (diffusionEnabled ? "ON" : "OFF")
+            << "\n";
 
         // Generates concentrations of electors and holes
         generateChargeCarriers(n, p, d, S, U, L, C, alpha, e_charge, dx, Nx);
@@ -304,8 +290,9 @@ void mainProgram() {
                 mu_n_current = mu_n;
                 mu_p_current = mu_p;
             }
-            D_n_current = (k_B * T * mu_n_current) / e_charge;
-            D_p_current = (k_B * T * mu_p_current) / e_charge;
+            D_n_current = diffusionEnabled ? (k_B * T * mu_n_current) / e_charge : 0.0;
+            D_p_current = diffusionEnabled ? (k_B * T * mu_p_current) / e_charge : 0.0;
+
             gamma_current = beta * (e_charge * (mu_n_current + mu_p_current)) / (eps * eps_0);
 
 
@@ -313,7 +300,9 @@ void mainProgram() {
             if (drift(n, p, n_current, p_current, Nx, mu_n_current, mu_p_current, dt, dx, E_change, n_deltaDrift, p_deltaDrift)) { continue; };
 
             // Calculates diffusion
-            if (diffusion(n, p, n_current, p_current, D_n_current, D_p_current, dx, dt, T, mu_n_current, mu_p_current, k_B, e_charge, Nx)) { continue; };
+            if (diffusionEnabled) {
+                if (diffusion(n, p, n_current, p_current, D_n_current, D_p_current, dx, dt, T, mu_n_current, mu_p_current, k_B, e_charge, Nx)) { continue; };
+            }
 
             // Calculates recombination
             if (recombination(n, p, n_current, p_current, gamma_current, dt, Nx)) { continue; };
@@ -384,11 +373,12 @@ void mainProgram() {
             ++t_step;
         }
 
-
-        saveRecombinationResults(time_history, current_history, beta, Q_generated);
+        //saveRecombinationResults(time_history, current_history, beta, Q_generated);
 
         // Writes data to external text file
-        std::ofstream outFile("current_vs_time" + std::to_string(U) + ".txt");
+        std::string filename = std::string(diffusionEnabled ? "diffusion_on_" : "diffusion_off_") + std::to_string(U) + ".txt";
+        std::ofstream outFile(filename);
+
         if (outFile.is_open()) {
             outFile << "Time(s)\tCurrent(A)\n";
             outFile << std::scientific << std::setprecision(10);
@@ -397,12 +387,13 @@ void mainProgram() {
                 outFile << time_history[i] << "\t" << current_history[i] << "\n";
             }
             outFile.close();
-            std::cout << "Data saved to current_vs_time.txt\n";
+            std::cout << "Data saved to " << filename << "\n";
         }
         else {
             std::cerr << "Error: Could not open file for writing.\n";
         }
     }
+   
 
     is_finished = true;
     while (updateGUI(0)) {
