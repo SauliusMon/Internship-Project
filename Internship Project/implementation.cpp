@@ -17,7 +17,13 @@ extern ID3D11DeviceContext* g_pd3dDeviceContext;
 extern IDXGISwapChain* g_pSwapChain;
 extern ID3D11RenderTargetView* g_mainRenderTargetView;
 
+
 // Recombination su itampu kreivemis
+// Logaritmines skales - vizualiai
+// 
+// Isjungti kruvininku judejima - jei judejimas nuo C
+// Pakeisti tao / sigmos itakas grafikams
+// Mobility - vienos itampos uztenka
 
 
 
