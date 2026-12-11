@@ -17,6 +17,7 @@ extern ID3D11DeviceContext* g_pd3dDeviceContext;
 extern IDXGISwapChain* g_pSwapChain;
 extern ID3D11RenderTargetView* g_mainRenderTargetView;
 
+// Recombination su itampu kreivemis
 
 
 
