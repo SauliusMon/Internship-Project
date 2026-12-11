@@ -41,7 +41,7 @@ const double dx = d / Nx;                                   // Space step (dx)
 
 // TOF Simulation values for change
 const double U = 2.0;                                       // Voltage
-const double alpha = 1e6;                                   // Optical absorption coefficient
+const double alpha = 1e7;                                   // Optical absorption coefficient
 const double L = 0.10;                                      // Photogenerated charge fraction
 double beta = 0.0;                                    // Recombination coefficient
 const bool timeDependentMobility = false;
