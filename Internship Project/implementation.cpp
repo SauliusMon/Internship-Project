@@ -40,12 +40,12 @@ const double dx = d / Nx;                                   // Space step (dx)
 
 
 // TOF Simulation values for change
-const double U = 2.0;                                       // Voltage
-const double alpha = 1e6;                                   // Optical absorption coefficient
-const double L = 0.10;                                      // Photogenerated charge fraction
+const double alpha = 1e7;                                   // Optical absorption coefficient
+const double L = 0.01;                                     // Photogenerated charge fraction
+double U = 2.0;                                       // Voltage
 double beta = 0.0;                                    // Recombination coefficient
-const bool timeDependentMobility = false;
 bool diffusionEnabled = true;
+bool timeDependentMobility = false;
 
 
 
@@ -246,14 +246,22 @@ void resetSimulation() {
 
 void mainProgram() {
 
-    // Run five recombination kinetics simulations
-    for (int test = 0; test < 5; ++test) {
+    const double voltages[] = { 0.5, 1.0, 2.0, 5.0 };
 
-        beta = static_cast<double>(test);
+    for (int test = 0; test < 8; ++test) {
+
+        U = voltages[test / 2];
+
+        timeDependentMobility = (test % 2 == 1);
+
         resetSimulation();
 
-        std::cout << "\nTest " << test + 1 << " / 5\n";
-        std::cout << "Beta = " << beta << "\n";
+        std::cout << "\nTest " << test + 1 << " / 8\n";
+        std::cout << "Voltage = " << U << " V\n";
+
+        std::cout << "Time dependent mobility: "
+            << (timeDependentMobility ? "ON" : "OFF")
+            << "\n";
 
         // Generates concentrations of electors and holes
         generateChargeCarriers(n, p, d, S, U, L, C, alpha, e_charge, dx, Nx);
@@ -373,7 +381,7 @@ void mainProgram() {
         //saveRecombinationResults(time_history, current_history, beta, Q_generated);
 
         // Writes data to external text file
-        std::string filename = "kinetics_beta_" + std::to_string(beta) + ".txt";
+        std::string filename = (timeDependentMobility ? "mobility_dynamic_" : "mobility_constant_") + std::to_string(U) + ".txt";
         std::ofstream outFile(filename);
         if (outFile.is_open()) {
             outFile << "Time(s)\tCurrent(A)\n";
