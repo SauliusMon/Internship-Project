@@ -11,7 +11,7 @@ void calculateInitialValues(const std::vector<double>& n, const std::vector<doub
     double e_charge, double S, double dx, double U, double d, double mu_n, double mu_p, int Nx,
     double& Q_generated, double& I_initial);
 
-void saveRecombinationResults(const std::vector<double>& time_history, const std::vector<double>& current_history, double beta, double Q_generated);
+void saveRecombinationResults(const std::vector<double>& time_history, const std::vector<double>& current_history, double beta, double Q_generated, const std::string& filename);
 
 void calculatePuasonChange(std::vector<double>& E, double& E_integral, const std::vector<double>& n, const std::vector<double>& p,
     double const U, double const d, double const e_charge, double const eps, double const eps_0, double const dx, int const Nx);

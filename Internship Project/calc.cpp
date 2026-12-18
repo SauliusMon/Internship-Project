@@ -44,7 +44,7 @@ void calculateInitialValues(const std::vector<double>& n, const std::vector<doub
 
 
 void saveRecombinationResults(
-    const std::vector<double>& time_history, const std::vector<double>& current_history, double beta, double Q_generated)
+    const std::vector<double>& time_history, const std::vector<double>& current_history, double beta, double Q_generated, const std::string& filename)
 {
     double Q = 0.0;
 
@@ -59,9 +59,8 @@ void saveRecombinationResults(
 
     double Q_normalized = Q / Q_generated;
 
-
     std::ofstream recombFile(
-        "recombination.txt", std::ios::app);
+        filename, std::ios::app);
 
     if (recombFile.is_open()) {
         recombFile << std::scientific
