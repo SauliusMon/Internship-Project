@@ -8,9 +8,12 @@ plt.figure(figsize=(10, 6))
 
 for U, color in zip(voltages, colors):
 
-    # Loading data
     off = np.loadtxt(f"diffusion_off_{U:.6f}.txt", skiprows=1)
     on = np.loadtxt(f"diffusion_on_{U:.6f}.txt", skiprows=1)
+
+    # Remove non-positive values for logarithmic scales
+    off = off[(off[:, 0] > 0) & (off[:, 1] > 0)]
+    on = on[(on[:, 0] > 0) & (on[:, 1] > 0)]
 
     # Without diffusion
     plt.plot(
@@ -30,12 +33,15 @@ for U, color in zip(voltages, colors):
         label=f"U = {U} V, with diffusion"
     )
 
+plt.xscale("log")
+plt.yscale("log")
+
 plt.xlabel(r"Time $t$ ($\mu$s)", fontsize=14)
 plt.ylabel(r"Current $I$ ($\mu$A)", fontsize=14)
 
 plt.title(r"Diffusion influence ($\alpha d = 10$)", fontsize=16)
 
 plt.legend()
-plt.grid(alpha=0.3)
+plt.grid(True, which="both", alpha=0.3)
 plt.tight_layout()
 plt.show()

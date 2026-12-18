@@ -17,20 +17,28 @@ else:
         srove = []
 
         with open(failas, "r") as f:
-            next(f)  
+            next(f)
             for eilute in f:
                 dalys = eilute.strip().split()
+
                 if len(dalys) >= 2:
-                    laikas.append(float(dalys[0]))
-                    srove.append(float(dalys[1]))
+                    t = float(dalys[0])
+                    I = float(dalys[1])
+
+                    # Praleidžiamos neteigiamos vertės
+                    if t > 0 and I > 0:
+                        laikas.append(t)
+                        srove.append(I)
 
         plt.plot(laikas, srove, label=f"U = {itampa} V")
+
+    plt.yscale("log")
 
     plt.xlabel("Laikas (s)")
     plt.ylabel("Srovė (A)")
     plt.title("Srovės priklausomybė nuo laiko")
     plt.legend(title="Įtampa")
-    plt.grid(True)
+    plt.grid(True, which="both", alpha=0.3)
     plt.tight_layout()
-    
+
     plt.show()

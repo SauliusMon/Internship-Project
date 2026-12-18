@@ -18,15 +18,6 @@ extern IDXGISwapChain* g_pSwapChain;
 extern ID3D11RenderTargetView* g_mainRenderTargetView;
 
 
-// Recombination su itampu kreivemis
-// Logaritmines skales - vizualiai
-// 
-// Isjungti kruvininku judejima - jei judejimas nuo C
-// Pakeisti tao / sigmos itakas grafikams
-// Mobility - vienos itampos uztenka
-
-
-
 // Physical constants
 const double eps_0 = 8.854e-12;                             // Vacuum dielectric permittivity (F/m)
 const double eps = 3.0;                                     // Material dielectric permittivity
